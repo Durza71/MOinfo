@@ -29,14 +29,14 @@ def register():
         phone = request.form["phone"]
 
         try:
-            create_user(db.session, user, password, email, phone)
+            create_user(db.session, user, password, email, True, phone, False)
             session["username"] = user
             return return_from()
-        except Errors.DUPLICATE_USER_NAME_ERROR:
+        except type(Errors.DUPLICATE_USER_NAME_ERROR):
             return "Username already exists"
-        except Errors.DUPLICATE_EMAIL_ERROR:
+        except type(Errors.DUPLICATE_EMAIL_ERROR):
             return "Another user registered with that email"
-        except Errors.DUPLICATE_PHONE_ERROR:
+        except type(Errors.DUPLICATE_PHONE_ERROR):
             return "Another user registered with that phone number"
     return render_template("auth/register.html")
 

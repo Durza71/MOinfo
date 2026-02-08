@@ -14,10 +14,10 @@ class User(Base):
 
     preferences = relationship("User_Preference", back_populates="user")
 
-    email = mapped_column(String, unique=True)
+    email = mapped_column(String)
     email_notifications = mapped_column(Integer)
 
-    phone = mapped_column(String, unique=True)
+    phone = mapped_column(String)
     phone_notifications = mapped_column(Integer)
 
     verified = mapped_column(String)
@@ -28,9 +28,11 @@ def create_user(session, user_name, password, email, email_nots, phone, phone_no
     if(session.get(User, (user_name)) != None):
         raise Errors.DUPLICATE_USER_NAME_ERROR
     if(session.query(User).filter(User.email == email).first()):
-        raise Errors.DUPLICATE_EMAIL_ERROR
+        if(email != None):
+            raise Errors.DUPLICATE_EMAIL_ERROR
     if(session.query(User).filter(User.phone == phone).first()):
-        raise Errors.DUPLICATE_PHONE_ERROR
+        if(phone != None):
+            raise Errors.DUPLICATE_PHONE_ERROR
     
     user = User(
         username = user_name,

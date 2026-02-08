@@ -202,11 +202,11 @@ def listen():
         value_serializer=lambda v: json.dumps(v).encode("utf-8")  # serialize Python dict -> JSON bytes
     )
     for msg in consumer:
-        data = msg.value
         print("Getting Bills from Missouri House of Representatives...")
         get_house_bills(producer)
         print("Bills Fetched from Missouri House of Representatives...")
 
-def __main__():
+if __name__ == "__main__":
+    print("Starting Missouri House Retreiver")
     listen()
 

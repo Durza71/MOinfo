@@ -74,5 +74,5 @@ def listen():
             parse_notifications(data["guid"], session, kafka_producer)
         
 
-def __main__():
+if __name__ == "__main__":
     listen()

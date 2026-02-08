@@ -99,5 +99,5 @@ def listen():
             send_email(data["email"], data["content"], EMAIL_ADDRESS, EMAIL_PASSWORD)
             counter +=1
         
-def __main__():
+if __name__ == "__main__":
     listen()
