@@ -19,11 +19,16 @@ import smtplib
 from email.message import EmailMessage
 import pandas as pd
 from io import StringIO
-import os
+import time
 from kafka import KafkaConsumer, KafkaProducer
 import json
 import config.servers as config
 from config.notifications import EMAIL_ADDRESS, EMAIL_PASSWORD
+
+from tracing.setup import setup_tracing, traced
+
+from config.experiment import experimenting
+import random
 
 consumer = KafkaConsumer(
     "email_notification_prepared",
@@ -37,6 +42,7 @@ producer = KafkaProducer(
     value_serializer=lambda v: json.dumps(v).encode("utf-8")  # serialize Python dict -> JSON bytes
 )
 
+@traced("Sending Email")
 def send_email(email_address: str, bill_notification: str, sender_email, sender_password, df: pd.DataFrame = None) -> bool:
     """
     Sends an email containing the notification message and optionally attaches a DataFrame as CSV.
@@ -61,6 +67,11 @@ def send_email(email_address: str, bill_notification: str, sender_email, sender_
         csv_buffer = StringIO()
         df.to_csv(csv_buffer, index=False)
         msg.add_attachment(csv_buffer.getvalue(), subtype="csv", filename="bills.csv")
+
+    if experimenting:
+        latency = random.uniform(0.2, 1.0)
+        time.sleep(latency)
+        return True
 
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
@@ -94,10 +105,11 @@ def send_email(email_address: str, bill_notification: str, sender_email, sender_
 def listen():
     counter = 0
     for msg in consumer:
-        if counter < 1:
+        if counter < 10:
             data = msg.value
             send_email(data["email"], data["content"], EMAIL_ADDRESS, EMAIL_PASSWORD)
-            counter +=1
+            counter +=0
         
 if __name__ == "__main__":
+    setup_tracing(service_name="MOinfo-backend")
     listen()

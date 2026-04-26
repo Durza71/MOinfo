@@ -154,8 +154,8 @@ def print_policy_areas(session):
         print(area)
 
 def get_all_policy_areas(session):
-    smnt = (select(Bill_Policy_Area))
-    return session.execute(smnt).scalars().all()
+    smnt = (select(Bill_Policy_Area.policy_area))
+    return session.execute(smnt).scalars().unique().all()
 
 class Bill_Policy_Area(Base):
     __tablename__ = "bill_policy_areas"

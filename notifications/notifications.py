@@ -9,6 +9,8 @@ from database.tables.notifications import Notification
 from sqlalchemy import select
 from config.servers import FLASK_SERVER
 
+from tracing.setup import setup_tracing, traced
+
 consumer = KafkaConsumer(
     "bill_action_retreived",
     bootstrap_servers=config.KAFKA_SERVER,
@@ -21,6 +23,7 @@ kafka_producer = KafkaProducer(
     value_serializer=lambda v: json.dumps(v).encode("utf-8")  # serialize Python dict -> JSON bytes
 )
 
+@traced("Parsing Notifications")
 def parse_notifications(guid, session, producer):
     
         action = session.get(Bill_Action, (guid))
@@ -75,4 +78,5 @@ def listen():
         
 
 if __name__ == "__main__":
+    setup_tracing(service_name="MOinfo-backend")
     listen()

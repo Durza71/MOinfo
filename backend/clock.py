@@ -4,6 +4,8 @@ import json
 import time
 import config.servers as config
 
+from tracing.setup import setup_tracing, traced
+
 def get_formatted_date():
     now = datetime.now()
     return now.strftime("%m/%d/%Y")
@@ -16,6 +18,7 @@ def get_formatted_time():
 def get_last_pulled():
     return "7/11/2025"
 
+@traced("Starting Clock")
 def start_application(target: datetime):
     producer = KafkaProducer(
     bootstrap_servers=config.KAFKA_SERVER,
@@ -40,4 +43,5 @@ def start_application(target: datetime):
         time.sleep(10)
 
 if __name__ == "__main__":
+    setup_tracing(service_name="MOinfo-backend")
     start_application(datetime.now())

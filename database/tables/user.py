@@ -29,10 +29,12 @@ def create_user(session, user_name, password, email, email_nots, phone, phone_no
         raise Errors.DUPLICATE_USER_NAME_ERROR
     if(session.query(User).filter(User.email == email).first()):
         if(email != None):
-            raise Errors.DUPLICATE_EMAIL_ERROR
+            #raise Errors.DUPLICATE_EMAIL_ERROR
+            pass
     if(session.query(User).filter(User.phone == phone).first()):
         if(phone != None):
-            raise Errors.DUPLICATE_PHONE_ERROR
+            #raise Errors.DUPLICATE_PHONE_ERROR
+            pass
     
     user = User(
         username = user_name,

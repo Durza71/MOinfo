@@ -13,6 +13,10 @@ from database.tables.person import get_person_by_name
 from utils.pdf_util import extract_from_pdf
 from classification_models.classification_util import classify_bill
 
+from tracing.setup import setup_tracing, traced
+
+from config.experiment import experimenting
+
 HOUSE_BILLS_LINK = "https://documents.house.mo.gov/xml/251-BillList.XML"
 
 UPDATED = 5
@@ -31,53 +35,77 @@ def extract_part(url: str) -> str:
     # Split on '-' and take the second part
     return name_without_ext.split('-', 1)[-1]
 
+@traced("Getting House Bills")
 def get_house_bills(producer):
     bills = get_xml_data(HOUSE_BILLS_LINK)
+    counter = 0
 
     with Session(engine) as session:
         for bill in bills:
-            #Check if bill exists in database
-            bill_session = bill[SESSION_YEAR].text + "-" + bill[SESSION_CODE].text
-            bill_id = extract_part(bill[BILL_LINK].text)
+            process_bill(session, bill, producer)
+            if experimenting:
+                counter += 1
+                print(f"Processed {counter} bills")
+                if counter > 20:
+                    producer.send("Shutdown", {})
+                    break
 
-            data = fetch_bill_data(bill)
-            if(data == None):
-                continue
+def seed_database(producer):
+    bills = get_xml_data(HOUSE_BILLS_LINK)
+    counter = 0
 
-            titles = data.find("Title")
+    with Session(engine) as session:
+        for bill in bills:
+            process_bill(session, bill, producer)
+            counter += 1
+            if counter > 5:
+                break
+            
 
-            try:
-                short_title = titles.find("ShortTitle").text
-            except:
-                print("Bill " + bill_id + " short title not found")
-                short_title = ""
+@traced("Processing Bill")
+def process_bill(session, bill, producer):
+    #Check if bill exists in database
+    bill_session = bill[SESSION_YEAR].text + "-" + bill[SESSION_CODE].text
+    bill_id = extract_part(bill[BILL_LINK].text)
 
-            try:
-                long_title = titles.find("LongTitle").text
-            except:
-                print("Bill " + bill_id + " long title not found")
-                long_title = ""
-        
+    data = fetch_bill_data(bill)
+    if(data == None):
+        return
 
-            bill_fields = {
-                    "chamber":govt_names.MO_LOWER_HOUSE_NAME,
-                    "under":govt_names.MO_GOVERNMENT_NAME,
-                    "session":bill_session,
-                    "id":data.find("BillNumber").text,
-                    "short_title":short_title,
-                    "long_title":long_title,
-                    "description":""
-                    }
+    titles = data.find("Title")
 
-            bill_sql = update_bill(session, **bill_fields)
+    try:
+        short_title = titles.find("ShortTitle").text
+    except:
+        print("Bill " + bill_id + " short title not found")
+        short_title = ""
 
-            update_versions(session, data, bill_sql, producer)
-            update_actions(session, data.findall("Action"), bill_sql, producer)
+    try:
+        long_title = titles.find("LongTitle").text
+    except:
+        print("Bill " + bill_id + " long title not found")
+        long_title = ""
 
-            print("Bill " + bill_id + " processed")
 
-            #Add Sponsors
-            #add_sponsors(session, data, bill_id, bill_session)
+    bill_fields = {
+            "chamber":govt_names.MO_LOWER_HOUSE_NAME,
+            "under":govt_names.MO_GOVERNMENT_NAME,
+            "session":bill_session,
+            "id":data.find("BillNumber").text,
+            "short_title":short_title,
+            "long_title":long_title,
+            "description":""
+            }
+
+    bill_sql = update_bill(session, **bill_fields)
+
+    update_versions(session, data, bill_sql, producer)
+    update_actions(session, data.findall("Action"), bill_sql, producer)
+
+    print("Bill " + bill_id + " processed")
+
+    #Add Sponsors
+    #add_sponsors(session, data, bill_id, bill_session)
 
 def add_sponsors(session, data, bill_id, bill_session):
     sponsors = data.find("Sponsor")
@@ -97,6 +125,7 @@ def add_sponsors(session, data, bill_id, bill_session):
             )
         )
 
+@traced("Fetching Bill Data")
 def fetch_bill_data(bill):
     response = requests.get(bill[BILL_LINK].text)
     if(str(response) != "<Response [200]>"):
@@ -106,7 +135,7 @@ def fetch_bill_data(bill):
         return ET.fromstring(response.text)[0]
 
 
-
+@traced("Updating Bill Actions")
 def update_actions(sql_session, actions, sql_bill, producer):
     for action in actions:
         guid_prefix = get_guid_prefix(
@@ -136,8 +165,12 @@ def update_actions(sql_session, actions, sql_bill, producer):
 
             producer.send("bill_action_retreived", {"guid":guid})
 
+        if experimenting:
+            return True
+
     return True
-        
+
+@traced("Updating Bill Versions") 
 def update_versions(sql_session, bill, bill_sql, producer):
     texts = bill.findall("BillText")
     summaries = bill.findall("BillSummary")
@@ -188,7 +221,7 @@ def update_versions(sql_session, bill, bill_sql, producer):
         producer.send("bill_version_retreived", bill_version)
 
     return True
-
+@traced("Listening for MO-House-Retreiver")
 def listen():
     consumer = KafkaConsumer(
         "bill_information_stale",
@@ -207,6 +240,7 @@ def listen():
         print("Bills Fetched from Missouri House of Representatives...")
 
 if __name__ == "__main__":
+    setup_tracing(service_name="MOinfo-backend")
     print("Starting Missouri House Retreiver")
     listen()
 

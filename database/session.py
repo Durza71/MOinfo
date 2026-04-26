@@ -5,6 +5,8 @@ import logging
 from config.logs import LOGS_PATH
 from config.database import DB_FOLDER
 
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+
 logger = logging.getLogger('sqlalchemy.engine')
 logger.setLevel(logging.INFO)
 file_handler = logging.FileHandler(LOGS_PATH + '/sqlalchemy.log')
@@ -20,6 +22,10 @@ DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # Create engine
 engine = create_engine(DATABASE_URL, echo=False)
+
+SQLAlchemyInstrumentor().instrument(
+    engine=engine
+)
 
 # Session factory
 Session = sessionmaker(bind=engine)
