@@ -1,3 +1,23 @@
-Factory Method Pattern
+Singleton Pattern
     Singleton MOinfo has the internal structure of a package with many small programs
+    Each program does a different thing so functionality is never repeated
+Builder Pattern 
+    Used to create SQLalchemy queries
+    Used to compose emails
+Factory Method Pattern
     Database connections are served to other programs using a facotry program 
+    Flask application is a factory method so that an apache server(not implemented) can serve it to multiple users
+Facade Patterns
+    Most of backend can be run with a single command
+    Server can be run with a single command 
+Adapter Pattern
+    Retreivers are adapters for govt websites
+    Adapter for pdfs
+Decorator Pattern
+    Used to connect websites to functions that serve them in Flask
+    Used in unit tests when testing data needs to be often recreated
+Strategy Pattern 
+    Used to determine which search method to use tf-idf, BM25 and AI based not implemented
+Publish-Subscribe Pattern 
+    Used in Kafka-events
+

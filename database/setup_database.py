@@ -41,7 +41,7 @@ def setup_missouri(session):
     session.add(mo_gov)
 
 
-def main():
+def setup_database():
     file_path = DATABASE_LOCATION
 
     if os.path.exists(file_path):
@@ -54,9 +54,13 @@ def main():
         setup_united_states(session)
         create_admin(session, "lucas", "Br!singr^sf1re", "", "")
         create_user(session, "JohnnyTest", "Badpword", email="lucasjamesnavarro@gmail.com", email_nots=True, phone="314-285-2963", phone_nots=True)
+        create_user(session, "JerryTest", "Badpword2", email="alisgotsweet@gmail.com", email_nots=True, phone="999-999-9999", phone_nots=True)
         set_preference(session, "JohnnyTest", "Economics and Public Finance", 1)
+        set_preference(session, "JohnnyTest", "Science, Technology, Communications", 1)
+        set_preference(session, "JerryTest", "Housing and Community Development", 1)
+        set_preference(session, "JerryTest", "Housing and Community Development", 1)
 
         session.commit()
 
 if __name__ == "__main__":
-    main()
+    setup_database()

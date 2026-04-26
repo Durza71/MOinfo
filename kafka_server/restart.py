@@ -3,45 +3,59 @@ import os
 import sys
 import time
 
-# Path to your docker-compose / podman-compose YAML
-COMPOSE_FILE = "docker-compose.yml"  # Adjust path if needed
-POD_NAME = "pod_kafka"               # Pod name used by podman-compose
+from config.kafka import POD_NAME, COMPOSE_FILE
 
-def run_command(cmd):
-    """Run a shell command and raise error if it fails."""
+
+def run(cmd):
+    """Run command safely; never crash on cleanup failures."""
     print("Running:", " ".join(cmd))
-    subprocess.run(cmd, check=True)
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        # Log but don't crash (cleanup should be best-effort)
+        print(f"Command failed (ignored): {e}")
+
 
 def cleanup_old_pod():
-    """Remove old Kafka/Zookeeper pod and containers."""
-    print("Cleaning up any existing Kafka pods/containers...")
+    print("Cleaning up Kafka environment...")
 
-    # Check if pod exists
-    result = subprocess.run(["podman", "pod", "exists", POD_NAME])
-    if result.returncode == 0:
-        print(f"Pod '{POD_NAME}' exists. Removing...")
-        run_command(["podman", "pod", "rm", "-f", POD_NAME])
-    else:
-        print(f"No existing pod named '{POD_NAME}' found.")
+    # 1. Remove pod (force, ignore if missing)
+    run(["podman", "pod", "rm", "-f", POD_NAME])
 
-    # Optionally remove stopped containers (cleanup)
-    run_command(["podman", "container", "prune", "-f"])
+    # 2. Force remove known containers (fixes your main error)
+    run(["podman", "rm", "-f", "kafka_server_kafka_1"])
+    run(["podman", "rm", "-f", "kafka_server_zookeeper_1"])
+
+    # 3. Optional: clean any leftovers from compose project
+    run(["podman", "container", "prune", "-f"])
+
 
 def start_kafka_pod():
-    """Start Kafka and Zookeeper using podman-compose."""
     if not os.path.exists(COMPOSE_FILE):
         print(f"Error: {COMPOSE_FILE} not found.")
         sys.exit(1)
 
-    print("Starting Kafka and Zookeeper pod...")
-    run_command(["podman-compose", "-f", COMPOSE_FILE, "up", "-d"])
+    print("Starting Kafka stack...")
 
-    print("Waiting a few seconds for services to initialize...")
-    time.sleep(10)  # adjust if needed for slow systems
+    # IMPORTANT: force recreate prevents reuse conflicts
+    run([
+        "podman-compose",
+        "-f", COMPOSE_FILE,
+        "up",
+        "-d",
+        "--force-recreate"
+    ])
 
-    print("Kafka and Zookeeper should now be running!")
-    run_command(["podman", "ps"])
+    time.sleep(10)
 
-if __name__ == "__main__":
+    print("Current running containers:")
+    run(["podman", "ps"])
+
+
+def restart():
     cleanup_old_pod()
     start_kafka_pod()
+
+
+if __name__ == "__main__":
+    restart()

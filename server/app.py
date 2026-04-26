@@ -5,6 +5,10 @@ from server.templates.pref.routes import pref_bp
 from server.templates.admin.routes import admin_bp
 from server.templates.bills.routes import bill_bp
 
+from tracing.setup import setup_tracing
+from opentelemetry.instrumentation.flask import FlaskInstrumentor
+
+
 from config.database import DATABASE_URL
 from server.sql_conn import db
 
@@ -12,7 +16,10 @@ import os
 
 def create_app():
     app = Flask(__name__)
-    app.secret_key = "CHANGE_THIS_SECRET_KEY"
+    app.secret_key = "INGRYOQ0842hg9vm4u8hN$U(h082nv3)"
+
+    setup_tracing(service_name="MOinfo-frontend")
+    FlaskInstrumentor().instrument_app(app)
 
     # ---- Add your database configuration here ----
 
@@ -34,8 +41,10 @@ def create_app():
 
     return app
 
+def start_app():
+    app = create_app()
+    app.run(debug=True)
 
 # Run the app
 if __name__ == "__main__":
-    app = create_app()
-    app.run(debug=True)
+    start_app()

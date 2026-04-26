@@ -1,17 +1,29 @@
 import subprocess
 import time
+from tracing.setup import setup_tracing, traced
+from kafka import KafkaConsumer
+import config.servers as config
+from config.experiment import experimenting
+import json
 
 # List your consumer scripts
 services = [
     "backend/clock.py",
     "retreivers/missouri_house_retreiver.py",
     #"retreivers/missouri_senate_retreiver.py",
-    #"notifications/emails.py",
     "notifications/notifications.py",
     "notifications/emails.py",
-    #"Scripts/website_updates.py",
 ]
 
+consumer = KafkaConsumer(
+    "Shutdown",
+    bootstrap_servers=config.KAFKA_SERVER,
+    auto_offset_reset="earliest",
+    group_id="control",
+    value_deserializer=lambda v: json.loads(v.decode("utf-8"))
+)
+
+@traced("Starting Processes")
 def start_all():
     processes = []
     print("Starting Kafka services...")
@@ -29,6 +41,7 @@ def start_all():
 
     return processes
 
+@traced("Monitoring Processes")
 def monitor_processes(processes):
     print("Monitoring processes (Ctrl+C to exit)...")
 
@@ -46,9 +59,22 @@ def monitor_processes(processes):
             p.terminate()
         print("All consumers stopped.")
 
-if __name__ == "__main__":
+def start_backend():
+    setup_tracing(service_name="MOinfo-backend")
     processes = start_all()
+    if experimenting:
+        for msg in consumer:
+                print("\nReceived Shutdown")
+                for p in processes:
+                    p.terminate()
+                print("All consumers stopped.")
+                return
     monitor_processes(processes)
+    
+
+if __name__ == "__main__":
+    start_backend()
+    
     
 
 

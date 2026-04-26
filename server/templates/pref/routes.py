@@ -1,14 +1,9 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session
 from database.tables.user import set_preference
 from server.sql_conn import db
+from database.tables.bills import get_all_policy_areas
 
 pref_bp = Blueprint("pref", __name__, template_folder="templates/pref")
-
-categories = [
-    "Technology", "Science", "Health", "Finance", "Sports", 
-    "Education", "Entertainment", "Politics", "Travel", "Food"
-    # This list can be much longer
-]
 
 @pref_bp.route("/pref", methods=["GET", "POST"])
 def preferences():
@@ -25,4 +20,4 @@ def preferences():
 
         return redirect(url_for("pref.preferences"))
 
-    return render_template("pref/pref.html", categories=categories)
+    return render_template("pref/pref.html", categories=get_all_policy_areas(db.session))
